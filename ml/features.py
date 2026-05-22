@@ -89,7 +89,9 @@ def extract_player_features(player_doc, reference_date):
 
     # Points calculation
     point_history = player_doc.get("point_history", [])
-    if point_history and len(point_history) > 0:
+    if not isinstance(point_history, list):
+        point_history = []
+    if len(point_history) == 0:
         # Extract points from matchday structure
         all_points = []
         for ph in point_history:

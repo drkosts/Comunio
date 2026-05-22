@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
 from ml.data_prep import load_transfers, load_players
 from ml.features import extract_player_features
@@ -19,11 +20,13 @@ class TransferPredictor:
         transfers_df = load_transfers(db)
         players_df = load_players(db)
 
-        # Create player lookup dict
-        players_dict = {p["_id"] if "_id" in p else p.get("id"): p for p in players_df.to_dict("records")}
+        # Create player lookup dict - use numeric 'id' field, not ObjectId '_id'
+        players_dict = {p.get("id"): p for p in players_df.to_dict("records")}
 
         samples = []
 
+        # Positive samples: actual purchases from transfers
+        purchased_player_ids = set()
         for _, transfer in transfers_df.iterrows():
             player_id = transfer["player_id"]
             buy_date_str = transfer["buy_date"]
@@ -47,6 +50,8 @@ class TransferPredictor:
             if player_features is None:
                 continue
 
+            purchased_player_ids.add(player_id)
+
             member_name = transfer["member_name"]
             member_feat = self.member_features.get(member_name, {})
 
@@ -54,7 +59,49 @@ class TransferPredictor:
             sample = {
                 "player_id": player_id,
                 "member_name": member_name,
-                "is_purchase": 1,  # All transfers are actual purchases
+                "is_purchase": 1,  # Actual purchase
+                **player_features,
+                **member_feat,
+            }
+            samples.append(sample)
+
+        # Negative samples: players never purchased, sampled at random dates
+        non_purchased_ids = [pid for pid in players_dict.keys() if pid not in purchased_player_ids]
+        import random
+        random.seed(42)
+        sample_size = min(len(non_purchased_ids), len(samples))  # Balance classes
+        sampled_non_purchased = random.sample(non_purchased_ids, sample_size)
+
+        for player_id in sampled_non_purchased:
+            player_doc = players_dict[player_id]
+            price_history = player_doc.get("price_history", [])
+            if not price_history or len(price_history) < 30:
+                continue
+
+            # Use a random point in time as reference
+            sorted_history = sorted(price_history, key=lambda x: x.get("timestamp", ""))
+            # Need at least 60 price history entries (30 before ref + 30 after for feature extraction)
+            if len(sorted_history) < 60:
+                continue
+            max_start_idx = len(sorted_history) - 61
+            idx = random.randint(0, max_start_idx) + 30
+            ref_ts = sorted_history[idx].get("timestamp")
+            if isinstance(ref_ts, str):
+                ref_date = datetime.fromisoformat(ref_ts.replace("Z", "+00:00"))
+                ref_date = ref_date.replace(tzinfo=None)
+            else:
+                ref_date = ref_ts
+
+            player_features = extract_player_features(player_doc, ref_date)
+            if player_features is None:
+                continue
+
+            member_feat = {}  # No member for non-purchases
+
+            sample = {
+                "player_id": player_id,
+                "member_name": "None",
+                "is_purchase": 0,  # Not purchased
                 **player_features,
                 **member_feat,
             }
