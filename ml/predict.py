@@ -3,7 +3,12 @@ Prediction demo script for Transfer Prediction Model.
 Shows purchase probability and predicted price for each member.
 """
 import os
+import sys
+from pathlib import Path
 from datetime import datetime, timedelta
+
+# Add project root to path for ml imports
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from ml.transfer_predictor import TransferPredictor
 from ml.data_prep import get_db, load_players
