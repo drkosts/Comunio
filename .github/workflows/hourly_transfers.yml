@@ -12,9 +12,14 @@ name: Hourly transfer news update
 # und die frühen FROM_COMPUTER-Buys (typischerweise 05:00-07:00 UTC)
 # nicht gleichzeitig mit einem Hourly-Transfer-Run konkurrieren.
 
+# Nachtpause 01:17-03:17 UTC (= ca. 02-05 Uhr deutscher Zeit, Sommer wie
+# Winter): Comunio hat um ~04 Uhr deutscher Zeit etwas laufen, der
+# 03:17-UTC-Lauf ist dort regelmäßig fehlgeschlagen. Kein Datenverlust —
+# der nächste Lauf holt 10 Tage News nach und dedupliziert.
+
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 0,4-23 * * *"
   workflow_dispatch:
     # Manueller Trigger: Actions → Hourly transfer news update → Run.
 
