@@ -35,3 +35,19 @@ def get_exchangemarket(
     """Holt den aktuellen Transfermarkt."""
     url = f"{BASE_URL}/communities/{community_id}/users/{user_id}/exchangemarket"
     return _get(url, token)
+
+
+def get_offers(
+    token: str, community_id: str = COMMUNITY_ID, user_id: str = USER_ID, status: str = "current"
+) -> dict:
+    """Holt eigene Gebote ("current" = laufend, "cancelled" = storniert/abgelaufen)."""
+    url = f"{BASE_URL}/communities/{community_id}/users/{user_id}/offers?{status}"
+    return _get(url, token)
+
+
+def get_standings(token: str, community_id: str = COMMUNITY_ID) -> dict:
+    """Holt die Community-Tabelle. Liefert in der Saisonpause einen leeren Body -> {}."""
+    url = f"{BASE_URL}/communities/{community_id}/standings"
+    response = requests.get(url, headers={"Authorization": f"Bearer {token}"})
+    response.raise_for_status()
+    return response.json() if response.text else {}

@@ -1,0 +1,39 @@
+name: Live market snapshots
+
+# Alle 2 Stunden: Transfermarkt (inkl. Mindestgebot), eigener Kader,
+# eigene Gebote, Community-Tabelle, LigaInsider (Verletzungen/News) und
+# OpenLigaDB (Spielplan/Tabelle). Ersetzt den lokalen Cronjob aus
+# backend/run_fetch_live_data.sh, der nur lief, wenn der Rechner an war.
+# Grundlage für das Bieter-Modell (welches Listing wird von wem gekauft).
+
+on:
+  schedule:
+    - cron: "40 */2 * * *"   # Minute 40: kollidiert nicht mit :17 (Transfers) und 07:00 (Players)
+  workflow_dispatch:
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run live snapshots
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          COMUNIO_USERNAME: ${{ secrets.COMUNIO_USERNAME }}
+          COMUNIO_PASSWORD: ${{ secrets.COMUNIO_PASSWORD }}
+          BL_SEASON: "2026"
+        run: python cron_update.py --only live
