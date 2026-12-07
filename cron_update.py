@@ -14,6 +14,7 @@ Aufruf:
   python cron_update.py --only players # nur Player-Update
   python cron_update.py --only transfers
   python cron_update.py --only bonuses
+  python cron_update.py --only live    # Markt/Kader/Gebote/Tabelle, LigaInsider, OpenLigaDB
   python cron_update.py --skip-players # Transfer-Update ohne Login
 """
 
@@ -72,6 +73,14 @@ def run(args):
     db = _connect_db()
 
     only = args.only
+    if only == "live":
+        import live_data_utils
+        _log("Starte Live-Snapshots …")
+        season = int(os.environ.get("BL_SEASON", "2026"))  # OpenLigaDB: Startjahr der Saison
+        summary = live_data_utils.refresh_live(db, _login(), season=season, log=_log)
+        _log(f"Fertig. Zusammenfassung: {summary}")
+        return 0 if not any(k.endswith("_error") for k in summary) else 1
+
     skip_players = args.skip_players or only in ("transfers", "bonuses")
     skip_transfers = only == "players" or only == "bonuses"
     only_bonuses = only == "bonuses"
@@ -168,7 +177,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument(
         "--only",
-        choices=["players", "transfers", "bonuses"],
+        choices=["players", "transfers", "bonuses", "live"],
         help="Nur dieses Update ausführen.",
     )
     parser.add_argument(
