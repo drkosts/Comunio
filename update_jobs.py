@@ -12,6 +12,7 @@ aktualisiert wird).
 """
 
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import requests
 from pymongo.errors import DuplicateKeyError
@@ -352,6 +353,17 @@ def refresh_news(db, token, days_back=NEWS_DAYS_BACK, log=print) -> int:
     return written
 
 
+def canonical_datetime(s: str) -> str:
+    """Einheitliche Schreibweise für Comunio-Zeitstempel (Europe/Berlin mit korrektem Offset).
+
+    Der Unique-Index (player_id, member_id, buy.datetime) vergleicht Strings.
+    Comunio lieferte nach der Zeitumstellung ältere News mit anderem Offset
+    ("03:54:03+01:00" statt "04:54:03+02:00", derselbe Moment) -> 42 doppelte
+    Käufe im Oktober 2026 (bereinigt mit fix_tz_dup_transfers.py).
+    """
+    return datetime.fromisoformat(s).astimezone(ZoneInfo("Europe/Berlin")).isoformat()
+
+
 def refresh_transfers(db, token=None, days_back=TRANSFER_DAYS_BACK, log=print) -> dict:
     """Liest neue Transactions und merged sie in die Transfers-Collection.
 
@@ -387,7 +399,7 @@ def refresh_transfers(db, token=None, days_back=TRANSFER_DAYS_BACK, log=print) -
     added = 0
     message_types = ["FROM_COMPUTER", "TO_COMPUTER", "BETWEEN_USERS"]
     for document in documents:
-        date = document["date"]
+        date = canonical_datetime(document["date"])
         for message_type in message_types:
             message_content = document.get("message", {}).get(message_type)
             if not message_content:
